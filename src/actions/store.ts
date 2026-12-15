@@ -12,7 +12,7 @@ import { refreshCatalog } from "@/lib/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-export type FormState = { error?: string };
+export type FormState = { error?: string; ok?: boolean };
 
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email."),
@@ -317,5 +317,30 @@ export async function submitUpiReference(_prev: FormState, formData: FormData): 
 
   revalidatePath(`/checkout/success/${parsed.data.orderNumber}`);
   revalidatePath("/admin/orders");
+  return { ok: true };
+}
+
+const feedbackSchema = z.object({
+  author: z.string().trim().min(2, "Enter your name.").max(80),
+  rating: z.coerce.number().int().min(1).max(5),
+  body: z.string().trim().min(12, "Write a little more about your experience.").max(800),
+});
+
+export async function submitFeedback(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = feedbackSchema.safeParse({
+    author: formData.get("author"),
+    rating: formData.get("rating"),
+    body: formData.get("body"),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+
+  await prisma.review.create({
+    data: {
+      author: parsed.data.author,
+      rating: parsed.data.rating,
+      body: parsed.data.body,
+    },
+  });
+  refreshCatalog();
   return { ok: true };
 }

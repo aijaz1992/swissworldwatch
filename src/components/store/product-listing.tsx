@@ -14,7 +14,6 @@ export async function ProductListing({
 }) {
   const [{ products, total, pageCount }, nav] = await Promise.all([queryProducts(filters), getNavTaxonomy()]);
   const brands = [...nav.brands].sort((a, b) => a.name.localeCompare(b.name));
-  const categories = nav.categories;
   const clearable = Boolean(
     filters.q || filters.brand || filters.category || filters.collection || filters.gender || filters.min || filters.max || filters.availability || filters.sale || filters.movement,
   );
@@ -34,11 +33,11 @@ export async function ProductListing({
           <details className="border border-neutral-200 p-4 lg:hidden">
             <summary className="cursor-pointer text-sm font-semibold">Filter and sort</summary>
             <div className="mt-4">
-              <Filters brands={brands} categories={categories} filters={filters} />
+              <Filters brands={brands} filters={filters} />
             </div>
           </details>
           <div className="hidden lg:block">
-            <Filters brands={brands} categories={categories} filters={filters} />
+            <Filters brands={brands} filters={filters} />
           </div>
         </div>
         <div>

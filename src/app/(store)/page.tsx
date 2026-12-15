@@ -1,9 +1,11 @@
-import { CategoryImage } from "@/components/store/category-image";
 import { BrandMarquee } from "@/components/store/brand-marquee";
+import { CompanyNote } from "@/components/store/company-note";
+import { FeedbackSection } from "@/components/store/feedback-section";
 import { HeroVideo } from "@/components/store/hero-video";
 import { ProductCard } from "@/components/store/product-card";
 import { cached } from "@/lib/cache";
 import { productCardInclude } from "@/lib/catalog";
+import { homeBrandTiles } from "@/lib/nav-menu";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 import { safe } from "@/lib/safe";
@@ -25,21 +27,17 @@ const getHomeData = cached(
       orderBy: { createdAt: "desc" },
       take: 12,
       }),
-      prisma.brand.findMany({
-        where: { featured: true },
-        orderBy: { sortOrder: "asc" },
-        select: { id: true, name: true, slug: true, imageUrl: true },
-      }),
-      prisma.category.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, slug: true, imageUrl: true } }),
+      prisma.review.findMany({ orderBy: { createdAt: "desc" }, take: 6, select: { id: true, author: true, rating: true, body: true } }),
     ]),
   "home-data",
 );
 
 export default async function HomePage() {
-  const [settings, [signature, sale, brands, categories]] = await Promise.all([
+  const [settings, [signature, sale, reviews]] = await Promise.all([
     getSettings(),
-    safe(getHomeData(), [[], [], [], []], "home data"),
+    safe(getHomeData(), [[], [], []], "home data"),
   ]);
+  const brands = homeBrandTiles();
 
   const discounts = sale.filter((product) => (product.compareAtPrice ?? 0) > product.price).slice(0, 8);
 
@@ -144,21 +142,6 @@ export default async function HomePage() {
             Brands
           </SectionHeading>
           <BrandMarquee brands={brands} />
-          <h3 className="mt-12 text-2xl font-semibold tracking-tight">Shop by category</h3>
-          <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            {categories.map((category) => (
-              <Link
-                key={category.id}
-                href={`/watches/${category.slug}`}
-                className="group block border border-ink/10 bg-white hover:border-sky"
-              >
-                <div className="relative aspect-square overflow-hidden bg-neutral-100">
-                  <CategoryImage src={category.imageUrl} name={category.name} sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 200px" />
-                </div>
-                <span className="block px-3 py-2.5 text-center text-base group-hover:text-sky">{category.name}</span>
-              </Link>
-            ))}
-          </div>
         </div>
       </section>
 
@@ -186,17 +169,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-[1240px] px-4 py-16">
-        <SectionHeading href="/watches">Brand collection</SectionHeading>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-          {brands.map((brand) => (
-            <Link key={`rice-${brand.id}`} href={`/watches/${brand.slug}`} className="border border-line px-4 py-8 text-center hover:border-sky">
-              <span className="block font-script text-3xl">{brand.name}</span>
-              <span className="mt-2 block text-base text-muted">Shop {brand.name}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
+      <FeedbackSection reviews={reviews} />
+      <CompanyNote phone={settings.phone} hours={settings.hours} />
     </>
   );
 }

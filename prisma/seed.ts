@@ -1,5 +1,6 @@
 import { PrismaClient, type Gender } from "@prisma/client";
 import { hash } from "bcryptjs";
+import { NAV_BRANDS } from "../src/lib/nav-menu";
 import { persistLocalCatalogImages } from "./persist-images";
 
 const prisma = new PrismaClient();
@@ -133,6 +134,16 @@ async function main() {
       update: key === "phone" || key === "whatsapp" ? { value } : {},
       create: { key, value },
     });
+  }
+
+  let brandOrder = 1;
+  for (const [name, slug] of Object.entries(NAV_BRANDS)) {
+    await prisma.brand.upsert({
+      where: { slug },
+      update: { name, featured: true, sortOrder: brandOrder },
+      create: { name, slug, featured: true, sortOrder: brandOrder, description: "" },
+    });
+    brandOrder += 1;
   }
 
   if ((await prisma.faq.count()) === 0) {

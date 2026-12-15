@@ -32,7 +32,7 @@ export function BrandMarquee({ brands }: { brands: MarqueeBrand[] }) {
               tabIndex={isDuplicate ? -1 : undefined}
               className="group relative block aspect-square w-36 overflow-hidden bg-neutral-200 sm:w-44 lg:w-[196px]"
             >
-              {brand.imageUrl && (
+              {brand.imageUrl ? (
                 <Image
                   src={brand.imageUrl}
                   alt=""
@@ -40,6 +40,8 @@ export function BrandMarquee({ brands }: { brands: MarqueeBrand[] }) {
                   sizes="196px"
                   className="object-cover transition duration-300 group-hover:scale-105"
                 />
+              ) : (
+                <span className="absolute inset-0 bg-ink" />
               )}
               <span className="absolute inset-x-0 bottom-0 bg-ink/80 px-3 py-3 text-center text-base font-medium text-white">
                 {brand.name}

@@ -6,7 +6,6 @@ const hubs = ["Delhi", "Bangalore", "Pune", "Surat", "Ahmedabad", "Kolkata", "Hy
 export function Footer({
   settings,
   brands,
-  categories = [],
 }: {
   settings: {
     phone: string;
@@ -17,7 +16,6 @@ export function Footer({
     telegram: string;
   };
   brands: { name: string; slug: string }[];
-  categories?: { name: string; slug: string }[];
 }) {
   return (
     <footer className="mt-8 bg-ink text-neutral-300">
@@ -51,6 +49,7 @@ export function Footer({
           <FooterLink href="/">Home</FooterLink>
           <FooterLink href="/about">About Us</FooterLink>
           <FooterLink href="/#why-us">Why Us</FooterLink>
+          <FooterLink href="/#feedback">Feedback</FooterLink>
           <FooterLink href="/policies#privacy">Privacy Policy</FooterLink>
           <FooterLink href="/policies#returns">Return Policy</FooterLink>
           <FooterLink href="/policies#shipping">Shipping Policy</FooterLink>
@@ -69,11 +68,6 @@ export function Footer({
           {brands.map((brand) => (
             <FooterLink key={brand.slug} href={`/watches/${brand.slug}`}>
               {brand.name}
-            </FooterLink>
-          ))}
-          {categories.map((category) => (
-            <FooterLink key={category.slug} href={`/watches/${category.slug}`}>
-              {category.name}
             </FooterLink>
           ))}
           <FooterLink href="/watches?gender=MEN">Men&apos;s Watches</FooterLink>

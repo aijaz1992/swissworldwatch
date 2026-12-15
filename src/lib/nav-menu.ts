@@ -41,13 +41,12 @@ export const NAV_BRANDS: Record<string, string> = {
   Zenith: "zenith",
   Bovet: "bovet",
   Chopard: "chopard",
-  "Ulysse Nardin": "ulysse-nardin",
 };
 
 export type NavItem = { label: string; href: string };
 export type NavMenu = { label: string; href: string; items: NavItem[] };
 
-const MEN = [
+export const MEN_BRAND_NAMES = [
   "Tag Heuer", "Rolex", "Rado", "Omega", "Hublot", "Audemars Piguet", "Tissot", "Patek Philippe", "Longines",
   "Cartier", "Breitling", "Vacheron Constantin", "Panerai", "Jaeger-LeCoultre", "IWC", "Franck Muller", "Corum",
   "Roger Dubuis", "Richard Mille", "Porsche Design", "Breguet", "Bell & Ross", "A. Lange & Söhne", "Piaget", "Oris",
@@ -60,7 +59,7 @@ const WOMEN = [
 ];
 
 const SWISS_ETA = [
-  "Tag Heuer", "Rolex", "Rado", "Patek Philippe", "Omega", "Audemars Piguet", "Ulysse Nardin", "Roger Dubuis",
+  "Tag Heuer", "Rolex", "Rado", "Patek Philippe", "Omega", "Audemars Piguet", "Roger Dubuis",
   "Richard Mille", "Panerai", "Hublot", "Franck Muller", "Zenith", "Longines", "Jaeger-LeCoultre", "IWC", "Cartier",
   "Breguet", "Breitling",
 ];
@@ -71,7 +70,7 @@ export const NAV_MENUS: NavMenu[] = [
   {
     label: "Men's Watches",
     href: "/watches?gender=MEN",
-    items: MEN.map((name) => ({ label: name, href: `/watches?brand=${slug(name)}&gender=MEN` })),
+    items: MEN_BRAND_NAMES.map((name) => ({ label: name, href: `/watches?brand=${slug(name)}&gender=MEN` })),
   },
   {
     label: "Women's Watches",
@@ -92,4 +91,14 @@ export const NAV_MENUS: NavMenu[] = [
 export function navBrandName(brandSlug: string | undefined) {
   if (!brandSlug) return undefined;
   return Object.entries(NAV_BRANDS).find(([, s]) => s === brandSlug)?.[0];
+}
+
+/** Men's brand tiles for the homepage strip. */
+export function homeBrandTiles() {
+  return MEN_BRAND_NAMES.map((name) => ({
+    id: NAV_BRANDS[name],
+    slug: NAV_BRANDS[name],
+    name,
+    imageUrl: null as string | null,
+  }));
 }

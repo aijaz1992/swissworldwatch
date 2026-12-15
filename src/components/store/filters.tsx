@@ -4,11 +4,9 @@ import type { CatalogFilters } from "@/lib/catalog";
 
 export function Filters({
   brands,
-  categories,
   filters,
 }: {
   brands: { name: string; slug: string }[];
-  categories: { name: string; slug: string }[];
   filters: CatalogFilters;
 }) {
   return (
@@ -45,14 +43,6 @@ export function Filters({
         {brands.map((brand) => (
           <option key={brand.slug} value={brand.slug}>
             {brand.name}
-          </option>
-        ))}
-      </Select>
-      <Select label="Category" name="category" defaultValue={filters.category ?? ""}>
-        <option value="">All categories</option>
-        {categories.map((category) => (
-          <option key={category.slug} value={category.slug}>
-            {category.name}
           </option>
         ))}
       </Select>

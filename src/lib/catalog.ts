@@ -1,4 +1,5 @@
 import { cached } from "@/lib/cache";
+import { NAV_BRANDS } from "@/lib/nav-menu";
 import { prisma } from "@/lib/prisma";
 import { Prisma, type Gender } from "@prisma/client";
 
@@ -173,11 +174,10 @@ export const getTaxonomyBySlug = cached(async (slug: string) => {
 
 /** Brand and category names for navigation and filters (cached). */
 export const getNavTaxonomy = cached(async () => {
-  const [brands, categories] = await Promise.all([
-    prisma.brand.findMany({ orderBy: { sortOrder: "asc" }, select: { name: true, slug: true, featured: true } }),
-    prisma.category.findMany({ orderBy: { sortOrder: "asc" }, select: { name: true, slug: true } }),
-  ]);
-  return { brands, categories };
+  const db = await prisma.brand.findMany({ orderBy: { sortOrder: "asc" }, select: { name: true, slug: true, featured: true } });
+  const bySlug = new Map(db.map((brand) => [brand.slug, brand]));
+  const brands = Object.entries(NAV_BRANDS).map(([name, slug]) => bySlug.get(slug) ?? { name, slug, featured: true });
+  return { brands, categories: [] as { name: string; slug: string }[] };
 }, "nav-taxonomy");
 
 export const getRelatedProducts = cached(async (product: { id: string; categoryId: string; brandId: string }) => {

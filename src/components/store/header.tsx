@@ -13,7 +13,6 @@ export function Header({
   promoText,
   phone,
   hours,
-  categories = [],
   cartCount,
   user,
   currency,
@@ -22,7 +21,6 @@ export function Header({
   phone: string;
   hours: string;
   brands?: LinkItem[];
-  categories?: LinkItem[];
   cartCount: number;
   user: { name: string; role: "USER" | "ADMIN" } | null;
   currency: Currency;
@@ -148,16 +146,6 @@ export function Header({
             <MobileLink href="/watches?sale=1" onClick={() => setMenuOpen(false)}>
               Sale
             </MobileLink>
-            {categories.length > 0 && (
-              <>
-                <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-neutral-400">Categories</p>
-                {categories.map((category) => (
-                  <MobileLink key={category.slug} href={`/watches/${category.slug}`} onClick={() => setMenuOpen(false)}>
-                    {category.name}
-                  </MobileLink>
-                ))}
-              </>
-            )}
             <div className="mt-4 border-t pt-4">
               {user ? (
                 <>
