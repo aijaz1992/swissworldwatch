@@ -1,4 +1,5 @@
 import { BrandLogo } from "@/components/brand/logo";
+import { SWISS_ETA_COLLECTION } from "@/lib/nav-menu";
 import Link from "next/link";
 
 const hubs = ["Delhi", "Bangalore", "Pune", "Surat", "Ahmedabad", "Kolkata", "Hyderabad", "Lucknow", "Nagpur", "Jaipur"];
@@ -64,28 +65,30 @@ export function Footer({
             </FooterLink>
           ))}
         </FooterColumn>
-        <FooterColumn title="Collections">
-          {brands.map((brand) => (
-            <FooterLink key={brand.slug} href={`/watches/${brand.slug}`}>
-              {brand.name}
-            </FooterLink>
-          ))}
+        <FooterColumn title="Shop">
+          <FooterLink href="/watches">All watches</FooterLink>
           <FooterLink href="/watches?gender=MEN">Men&apos;s Watches</FooterLink>
           <FooterLink href="/watches?gender=WOMEN">Women&apos;s Watches</FooterLink>
+          <FooterLink href={`/watches?collection=${SWISS_ETA_COLLECTION}`}>Swiss ETA Watches</FooterLink>
           <FooterLink href="/watches?sale=1">Sale</FooterLink>
         </FooterColumn>
       </div>
       <div className="border-t border-white/10">
-        <p className="mx-auto max-w-[1240px] px-4 py-4 text-center text-xs leading-6 text-neutral-500">
-          {brands.map((brand, index) => (
-            <span key={brand.slug}>
-              {index > 0 && " | "}
-              <Link href={`/watches/${brand.slug}`} className="hover:text-[#d4b06a]">
-                {brand.name} Watches
-              </Link>
-            </span>
-          ))}
-        </p>
+        <div className="mx-auto max-w-[1240px] px-4 py-10">
+          <h2 className="border-b border-[#d4b06a]/50 pb-1 text-sm font-semibold tracking-wide text-white">Brands</h2>
+          <ul className="mt-5 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            {brands.map((brand) => (
+              <li key={brand.slug}>
+                <Link
+                  href={`/watches/${brand.slug}`}
+                  className="block py-0.5 text-sm text-neutral-400 outline-none transition-colors hover:text-[#d4b06a] focus-visible:text-[#d4b06a] focus-visible:underline focus-visible:underline-offset-4"
+                >
+                  {brand.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-[1240px] flex-col items-center justify-between gap-3 px-4 py-4 text-xs text-neutral-500 sm:flex-row">
