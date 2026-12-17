@@ -1,5 +1,5 @@
 import { cached } from "@/lib/cache";
-import { NAV_BRANDS } from "@/lib/nav-menu";
+import { MEN_BRAND_NAMES, NAV_BRANDS } from "@/lib/nav-menu";
 import { prisma } from "@/lib/prisma";
 import { Prisma, type Gender } from "@prisma/client";
 
@@ -216,8 +216,43 @@ export function specRows(product: ProductDetail) {
     ["Dial", product.dialColor],
     ["Case size", product.caseSize],
     ["Water resistance", product.waterResistance],
+    ["Warranty", product.warranty],
     ["Gender", product.gender === "MEN" ? "Men" : product.gender === "WOMEN" ? "Women" : "Unisex"],
     ...product.specs.map((spec) => [spec.label, spec.value] as [string, string]),
   ];
   return rows.filter((row): row is [string, string] => Boolean(row[0] && row[1]));
 }
+
+/** Homepage brand tiles: configured names, with a stored brand or product image when one exists. */
+export const getHomeBrandTiles = cached(async () => {
+  const slugs = Object.values(NAV_BRANDS);
+  const [brands, products] = await Promise.all([
+    prisma.brand.findMany({
+      where: { slug: { in: slugs } },
+      select: { slug: true, name: true, imageUrl: true },
+    }),
+    prisma.product.findMany({
+      where: { status: "ACTIVE", brand: { slug: { in: slugs } }, images: { some: {} } },
+      select: {
+        brand: { select: { slug: true } },
+        images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1, select: { url: true } },
+      },
+    }),
+  ]);
+  const brandBySlug = new Map(brands.map((brand) => [brand.slug, brand]));
+  const productImageBySlug = new Map<string, string>();
+  for (const product of products) {
+    const url = product.images[0]?.url;
+    if (url && !productImageBySlug.has(product.brand.slug)) productImageBySlug.set(product.brand.slug, url);
+  }
+  return MEN_BRAND_NAMES.map((name) => {
+    const slug = NAV_BRANDS[name];
+    const stored = brandBySlug.get(slug);
+    return {
+      id: slug,
+      slug,
+      name: stored?.name ?? name,
+      imageUrl: stored?.imageUrl || productImageBySlug.get(slug) || null,
+    };
+  });
+}, "home-brand-tiles");

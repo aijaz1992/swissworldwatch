@@ -12,7 +12,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
     }),
     prisma.brand.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.collection.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.collection.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, slug: true } }),
   ]);
   if (!product) notFound();
 
@@ -29,6 +29,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
           collections={collections}
           product={{
             ...product,
+            warranty: product.warranty,
             specs: product.specs.map((spec) => ({ label: spec.label, value: spec.value })),
             images: product.images.map((image) => ({ id: image.id, url: image.url, isPrimary: image.isPrimary })),
           }}

@@ -4,7 +4,7 @@ import { FeedbackSection } from "@/components/store/feedback-section";
 import { HeroVideo } from "@/components/store/hero-video";
 import { ProductCard } from "@/components/store/product-card";
 import { cached } from "@/lib/cache";
-import { productCardInclude } from "@/lib/catalog";
+import { getHomeBrandTiles, productCardInclude } from "@/lib/catalog";
 import { homeBrandTiles } from "@/lib/nav-menu";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
@@ -33,11 +33,11 @@ const getHomeData = cached(
 );
 
 export default async function HomePage() {
-  const [settings, [signature, sale, reviews]] = await Promise.all([
+  const [settings, [signature, sale, reviews], brands] = await Promise.all([
     getSettings(),
     safe(getHomeData(), [[], [], []], "home data"),
+    safe(getHomeBrandTiles(), homeBrandTiles(), "home brands"),
   ]);
-  const brands = homeBrandTiles();
 
   const discounts = sale.filter((product) => (product.compareAtPrice ?? 0) > product.price).slice(0, 8);
 

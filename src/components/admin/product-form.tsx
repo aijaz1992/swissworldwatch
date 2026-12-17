@@ -3,10 +3,13 @@
 import { createProduct, updateProduct, type FormState } from "@/actions/admin";
 import { SubmitButton } from "@/components/store/submit-button";
 import { prepareImageUploads } from "@/lib/client-images";
+import { SWISS_ETA_COLLECTION } from "@/lib/nav-menu";
+import { SWISS_ETA_SPEC_LABELS, SWISS_ETA_SPECS, WARRANTY_OPTIONS } from "@/lib/product-details";
 import Image from "next/image";
 import { useActionState, useState } from "react";
 
 type Option = { id: string; name: string };
+type CollectionOption = Option & { slug: string };
 
 type ProductInput = {
   id: string;
@@ -28,6 +31,7 @@ type ProductInput = {
   dialColor: string | null;
   caseSize: string | null;
   waterResistance: string | null;
+  warranty: string | null;
   featured: boolean;
   bestSeller: boolean;
   isNew: boolean;
@@ -44,7 +48,7 @@ export function ProductForm({
 }: {
   brands: Option[];
   categories: Option[];
-  collections: Option[];
+  collections: CollectionOption[];
   product?: ProductInput;
 }) {
   const action = product ? updateProduct : createProduct;
@@ -53,11 +57,23 @@ export function ProductForm({
     if (tooLarge) return { error: tooLarge };
     return action(prev, formData);
   }, {});
-  const [specs, setSpecs] = useState(product?.specs.length ? product.specs : [{ label: "", value: "" }]);
+  const swissEtaId = collections.find((collection) => collection.slug === SWISS_ETA_COLLECTION)?.id;
+  const [collectionId, setCollectionId] = useState(product?.collectionId ?? "");
+  const isEta = Boolean(swissEtaId && collectionId === swissEtaId);
+  const [specs, setSpecs] = useState(() => {
+    const all = product?.specs ?? [];
+    const startedAsEta = Boolean(swissEtaId && product?.collectionId === swissEtaId);
+    const rows = startedAsEta ? all.filter((spec) => !SWISS_ETA_SPEC_LABELS.has(spec.label)) : all;
+    return rows.length ? rows : [{ label: "", value: "" }];
+  });
+  const specValue = (label: string) => product?.specs.find((spec) => spec.label === label)?.value ?? "";
+  const defaultCategoryId =
+    product?.categoryId ?? categories.find((category) => category.name === "Classic")?.id ?? categories[0]?.id ?? "";
 
   return (
     <form action={formAction} className="space-y-6">
       {product && <input type="hidden" name="id" value={product.id} />}
+      <input type="hidden" name="categoryId" value={defaultCategoryId} />
       {state.error && (
         <p role="alert" className="border border-sale bg-red-50 px-3 py-2 text-sm text-sale">
           {state.error}
@@ -67,13 +83,13 @@ export function ProductForm({
         <Field label="Product name" name="name" defaultValue={product?.name} required />
         <Field label="SKU" name="sku" defaultValue={product?.sku} required />
         <Select label="Brand" name="brandId" defaultValue={product?.brandId ?? ""} options={brands} />
-        <Select label="Category" name="categoryId" defaultValue={product?.categoryId ?? ""} options={categories} />
         <Select
           label="Collection"
           name="collectionId"
-          defaultValue={product?.collectionId ?? ""}
+          defaultValue={collectionId}
           options={collections}
           optional
+          onChange={setCollectionId}
         />
         <Select
           label="Gender"
@@ -98,13 +114,21 @@ export function ProductForm({
         <Field label="Price (INR)" name="price" type="number" defaultValue={product ? String(product.price) : ""} required />
         <Field label="Compare-at price" name="compareAtPrice" type="number" defaultValue={product?.compareAtPrice ? String(product.compareAtPrice) : ""} />
         <Field label="Stock" name="stock" type="number" defaultValue={product ? String(product.stock) : "0"} required />
-        <Field label="Movement" name="movement" defaultValue={product?.movement ?? ""} />
-        <Field label="Case material" name="caseMaterial" defaultValue={product?.caseMaterial ?? ""} />
-        <Field label="Strap / bracelet" name="strapMaterial" defaultValue={product?.strapMaterial ?? ""} />
-        <Field label="Dial color" name="dialColor" defaultValue={product?.dialColor ?? ""} />
-        <Field label="Case size" name="caseSize" defaultValue={product?.caseSize ?? ""} />
-        <Field label="Water resistance" name="waterResistance" defaultValue={product?.waterResistance ?? ""} />
+        {!isEta && (
+          <>
+            <Field label="Movement" name="movement" defaultValue={product?.movement ?? ""} />
+            <Field label="Case material" name="caseMaterial" defaultValue={product?.caseMaterial ?? ""} />
+            <Field label="Strap / bracelet" name="strapMaterial" defaultValue={product?.strapMaterial ?? ""} />
+            <Field label="Dial color" name="dialColor" defaultValue={product?.dialColor ?? ""} />
+            <Field label="Case size" name="caseSize" defaultValue={product?.caseSize ?? ""} />
+            <Field label="Water resistance" name="waterResistance" defaultValue={product?.waterResistance ?? ""} />
+            <WarrantySelect defaultValue={product?.warranty ?? ""} />
+          </>
+        )}
       </div>
+
+      {isEta && <SwissEtaDetails product={product} specValue={specValue} />}
+
       <label className="block text-sm">
         <span className="mb-1 block font-medium">Description</span>
         <textarea name="description" required rows={4} defaultValue={product?.description} className="input" />
@@ -172,6 +196,80 @@ export function ProductForm({
   }
 }
 
+function SwissEtaDetails({
+  product,
+  specValue,
+}: {
+  product?: ProductInput;
+  specValue: (label: string) => string;
+}) {
+  const extra = Object.fromEntries(SWISS_ETA_SPECS.map((field) => [field.name, specValue(field.label)]));
+  return (
+    <div className="space-y-6 border border-neutral-200 p-4">
+      <p className="text-sm font-semibold">Swiss ETA details</p>
+      <DetailGroup title="Movement">
+        <Field label="Movement" name="movement" defaultValue={product?.movement ?? ""} />
+        <Field label="Functions" name="etaFunctions" defaultValue={extra.etaFunctions} />
+        <Field label="Winding" name="etaWinding" defaultValue={extra.etaWinding} />
+        <Field label="Precision" name="etaPrecision" defaultValue={extra.etaPrecision} />
+        <Field label="Oscillator" name="etaOscillator" defaultValue={extra.etaOscillator} />
+        <Field label="Power reserve" name="etaPowerReserve" defaultValue={extra.etaPowerReserve} />
+        <Field label="Water resistance" name="waterResistance" defaultValue={product?.waterResistance ?? ""} />
+      </DetailGroup>
+      <DetailGroup title="Case">
+        <Field label="Material" name="caseMaterial" defaultValue={product?.caseMaterial ?? ""} />
+        <Field label="Diameter" name="caseSize" defaultValue={product?.caseSize ?? ""} />
+        <Field label="Winding crown" name="etaWindingCrown" defaultValue={extra.etaWindingCrown} />
+        <Field label="Back case" name="etaBackCase" defaultValue={extra.etaBackCase} />
+        <Field label="Bezel" name="etaBezel" defaultValue={extra.etaBezel} />
+        <Field label="Crystal" name="etaCrystal" defaultValue={extra.etaCrystal} />
+      </DetailGroup>
+      <DetailGroup title="Bracelet">
+        <Field label="Material" name="strapMaterial" defaultValue={product?.strapMaterial ?? ""} />
+        <Field label="Bracelet type" name="etaBraceletType" defaultValue={extra.etaBraceletType} />
+        <Field label="Clasp" name="etaClasp" defaultValue={extra.etaClasp} />
+      </DetailGroup>
+      <DetailGroup title="Dial">
+        <Field label="Dial" name="dialColor" defaultValue={product?.dialColor ?? ""} />
+      </DetailGroup>
+      <DetailGroup title="Warranty">
+        <WarrantySelect defaultValue={product?.warranty ?? ""} />
+      </DetailGroup>
+      <DetailGroup title="Box">
+        <Field label="Box" name="etaBox" defaultValue={extra.etaBox} />
+      </DetailGroup>
+      <DetailGroup title="Quality">
+        <Field label="Quality" name="etaQuality" defaultValue={extra.etaQuality} />
+      </DetailGroup>
+    </div>
+  );
+}
+
+function DetailGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <fieldset>
+      <legend className="mb-3 text-xs font-semibold uppercase tracking-wide text-neutral-500">{title}</legend>
+      <div className="grid gap-4 md:grid-cols-2">{children}</div>
+    </fieldset>
+  );
+}
+
+function WarrantySelect({ defaultValue }: { defaultValue: string }) {
+  return (
+    <label className="block text-sm">
+      <span className="mb-1 block font-medium">Warranty</span>
+      <select className="input" name="warranty" defaultValue={defaultValue}>
+        <option value="">None</option>
+        {WARRANTY_OPTIONS.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function Field({
   label,
   name,
@@ -199,17 +297,25 @@ function Select({
   defaultValue,
   options,
   optional,
+  onChange,
 }: {
   label: string;
   name: string;
   defaultValue: string;
   options: Option[];
   optional?: boolean;
+  onChange?: (value: string) => void;
 }) {
   return (
     <label className="block text-sm">
       <span className="mb-1 block font-medium">{label}</span>
-      <select className="input" name={name} defaultValue={defaultValue} required={!optional}>
+      <select
+        className="input"
+        name={name}
+        defaultValue={defaultValue}
+        required={!optional}
+        onChange={onChange ? (event) => onChange(event.target.value) : undefined}
+      >
         {optional && <option value="">None</option>}
         {options.map((option) => (
           <option key={option.id} value={option.id}>

@@ -1,6 +1,6 @@
 import { PrismaClient, type Gender } from "@prisma/client";
 import { hash } from "bcryptjs";
-import { NAV_BRANDS } from "../src/lib/nav-menu";
+import { NAV_BRANDS, SWISS_ETA_COLLECTION } from "../src/lib/nav-menu";
 import { persistLocalCatalogImages } from "./persist-images";
 
 const prisma = new PrismaClient();
@@ -145,6 +145,12 @@ async function main() {
     });
     brandOrder += 1;
   }
+
+  await prisma.collection.upsert({
+    where: { slug: SWISS_ETA_COLLECTION },
+    update: {},
+    create: { name: "Swiss ETA", slug: SWISS_ETA_COLLECTION, description: "Watches with Swiss ETA movements." },
+  });
 
   if ((await prisma.faq.count()) === 0) {
     await prisma.faq.createMany({ data: faqs });

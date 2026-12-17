@@ -2,6 +2,7 @@
 
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { SWISS_ETA_SPEC_LABELS, SWISS_ETA_SPECS, WARRANTY_OPTIONS } from "@/lib/product-details";
 import { settingDefaults, type SettingKey } from "@/lib/settings";
 import { uniquePublicSlug } from "@/lib/slug";
 import { ImageUploadError, saveUploadedImages } from "@/lib/storage";
@@ -32,15 +33,27 @@ const productSchema = z.object({
 });
 
 function readSpecs(formData: FormData) {
+  const eta = SWISS_ETA_SPECS.map((field, index) => ({
+    label: field.label,
+    value: String(formData.get(field.name) ?? "").trim(),
+    sortOrder: index,
+  })).filter((spec) => spec.value);
   const labels = formData.getAll("specLabel").map(String);
   const values = formData.getAll("specValue").map(String);
-  return labels
+  const extra = labels
     .map((label, index) => ({
       label: label.trim(),
       value: (values[index] ?? "").trim(),
-      sortOrder: index,
+      sortOrder: eta.length + index,
     }))
-    .filter((spec) => spec.label && spec.value);
+    .filter((spec) => spec.label && spec.value && !SWISS_ETA_SPEC_LABELS.has(spec.label));
+  return [...eta, ...extra];
+}
+
+function readWarranty(formData: FormData) {
+  const value = String(formData.get("warranty") ?? "").trim();
+  if (!value) return null;
+  return (WARRANTY_OPTIONS as readonly string[]).includes(value) ? value : null;
 }
 
 function productData(parsed: z.infer<typeof productSchema>, formData: FormData) {
@@ -77,6 +90,7 @@ function productData(parsed: z.infer<typeof productSchema>, formData: FormData) 
       dialColor: emptyToNull(formData.get("dialColor")),
       caseSize: emptyToNull(formData.get("caseSize")),
       waterResistance: emptyToNull(formData.get("waterResistance")),
+      warranty: readWarranty(formData),
       featured: formData.get("featured") === "on",
       bestSeller: formData.get("bestSeller") === "on",
       isNew: formData.get("isNew") === "on",
@@ -213,12 +227,20 @@ export async function createBrand(_prev: FormState, formData: FormData): Promise
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   try {
     const slug = await uniquePublicSlug(parsed.data.name);
+    let imageUrl: string | null = null;
+    try {
+      imageUrl = await readCategoryImage(formData);
+    } catch (error) {
+      if (error instanceof ImageUploadError) return { error: error.message };
+      return unexpected("createBrand image", error, "Could not save the image. Please try again.");
+    }
     await prisma.brand.create({
       data: {
         name: parsed.data.name,
         slug,
         description: parsed.data.description ?? "",
         featured: formData.get("featured") === "on",
+        imageUrl,
       },
     });
   } catch (error) {
@@ -236,6 +258,40 @@ export async function deleteBrand(formData: FormData) {
   if (count > 0) redirect("/admin/categories?error=in-use");
   await prisma.brand.delete({ where: { id } });
   refreshCatalog();
+}
+
+export async function updateBrand(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const parsed = nameSchema.safeParse({
+    name: formData.get("name"),
+    description: formData.get("description"),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const existing = await prisma.brand.findUnique({ where: { id }, select: { imageUrl: true } });
+  if (!existing) return { error: "Brand not found." };
+  let imageUrl: string | null;
+  try {
+    imageUrl = await readCategoryImage(formData, existing.imageUrl);
+  } catch (error) {
+    if (error instanceof ImageUploadError) return { error: error.message };
+    return unexpected("updateBrand image", error, "Could not save the image. Please try again.");
+  }
+  try {
+    await prisma.brand.update({
+      where: { id },
+      data: {
+        name: parsed.data.name,
+        description: parsed.data.description ?? "",
+        featured: formData.get("featured") === "on",
+        imageUrl,
+      },
+    });
+  } catch (error) {
+    return unexpected("updateBrand", error);
+  }
+  refreshCatalog();
+  return { ok: true };
 }
 
 async function readCategoryImage(formData: FormData, current: string | null = null) {

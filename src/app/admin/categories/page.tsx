@@ -1,7 +1,7 @@
 import { createBrand, createCategory, createCollection, deleteBrand, deleteCategory, deleteCollection, updateCategory } from "@/actions/admin";
 import { CategoryForm } from "@/components/admin/category-form";
 import { ConfirmButton } from "@/components/admin/confirm-button";
-import { TaxonomyForm } from "@/components/admin/taxonomy-form";
+import { BrandEditForm, TaxonomyForm } from "@/components/admin/taxonomy-form";
 import { prisma } from "@/lib/prisma";
 
 export default async function CategoriesPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -25,18 +25,32 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
         <Panel title="Brands">
           <ul className="space-y-2 text-sm">
             {brands.map((brand) => (
-              <li key={brand.id} className="flex items-center justify-between gap-3 border-b border-neutral-100 py-2">
-                <span>
-                  {brand.name} <span className="text-neutral-400">({brand._count.products})</span>
-                </span>
-                <form action={deleteBrand}>
-                  <input type="hidden" name="id" value={brand.id} />
-                  <ConfirmButton label="Delete" message={`Delete ${brand.name}?`} className="text-sale" />
-                </form>
+              <li key={brand.id} className="border-b border-neutral-100 py-2">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-3">
+                    {brand.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={brand.imageUrl} alt="" className="h-10 w-10 shrink-0 object-cover" />
+                    ) : (
+                      <span className="grid h-10 w-10 shrink-0 place-items-center bg-neutral-100 text-xs text-neutral-400">No img</span>
+                    )}
+                    <span>
+                      {brand.name} <span className="text-neutral-400">({brand._count.products})</span>
+                    </span>
+                  </span>
+                  <form action={deleteBrand}>
+                    <input type="hidden" name="id" value={brand.id} />
+                    <ConfirmButton label="Delete" message={`Delete ${brand.name}?`} className="text-sale" />
+                  </form>
+                </div>
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-sky">Edit</summary>
+                  <BrandEditForm brand={brand} />
+                </details>
               </li>
             ))}
           </ul>
-          <TaxonomyForm action={createBrand} label="Brand name" featured />
+          <TaxonomyForm action={createBrand} label="Brand name" featured image />
         </Panel>
         <Panel title="Categories">
           <ul className="space-y-2 text-sm">
