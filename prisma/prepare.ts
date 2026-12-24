@@ -5,8 +5,5 @@ if (!process.env.DATABASE_URL) {
 }
 
 execSync("npx prisma db push", { stdio: "inherit", env: process.env });
-execSync("npx prisma db execute --schema prisma/schema.prisma --file prisma/sql/enable-rls.sql", {
-  stdio: "inherit",
-  env: process.env,
-});
+execSync("npx tsx prisma/enable-rls.ts", { stdio: "inherit", env: process.env });
 execSync("npx prisma db seed", { stdio: "inherit", env: process.env });
