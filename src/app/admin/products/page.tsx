@@ -31,9 +31,14 @@ export default async function AdminProductsPage({
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Products</h1>
-        <Link href="/admin/products/new" className="btn-sky">
-          Add watch
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/admin/order" className="border border-neutral-300 bg-white px-4 py-2 text-sm">
+            Display order
+          </Link>
+          <Link href="/admin/products/new" className="btn-sky">
+            Add watch
+          </Link>
+        </div>
       </div>
       <form className="mt-4 flex gap-2" action="/admin/products">
         <input className="input max-w-sm" name="q" defaultValue={query} placeholder="Search name, brand, SKU" />

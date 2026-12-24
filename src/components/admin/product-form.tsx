@@ -1,10 +1,10 @@
 "use client";
 
 import { createProduct, updateProduct, type FormState } from "@/actions/admin";
+import { DetailsEditor } from "@/components/admin/details-editor";
 import { SubmitButton } from "@/components/store/submit-button";
 import { prepareImageUploads } from "@/lib/client-images";
-import { SWISS_ETA_COLLECTION } from "@/lib/nav-menu";
-import { SWISS_ETA_SPEC_LABELS, SWISS_ETA_SPECS, WARRANTY_OPTIONS } from "@/lib/product-details";
+import { isSwissEtaCollection, SWISS_ETA_SPEC_LABELS, SWISS_ETA_SPECS, WARRANTY_OPTIONS } from "@/lib/product-details";
 import Image from "next/image";
 import { useActionState, useState } from "react";
 
@@ -57,12 +57,18 @@ export function ProductForm({
     if (tooLarge) return { error: tooLarge };
     return action(prev, formData);
   }, {});
-  const swissEtaId = collections.find((collection) => collection.slug === SWISS_ETA_COLLECTION)?.id;
+  const swissEtaIds = new Set(collections.filter(isSwissEtaCollection).map((collection) => collection.id));
   const [collectionId, setCollectionId] = useState(product?.collectionId ?? "");
-  const isEta = Boolean(swissEtaId && collectionId === swissEtaId);
+  const startedAsEta =
+    Boolean(product?.collectionId && swissEtaIds.has(product.collectionId)) ||
+    Boolean(product?.specs.some((spec) => SWISS_ETA_SPEC_LABELS.has(spec.label))) ||
+    Boolean(product?.movement && /eta/i.test(product.movement)) ||
+    Boolean(product?.name && /\beta\b/i.test(product.name));
+  const [etaWatch, setEtaWatch] = useState(startedAsEta);
+  const isEta = etaWatch || swissEtaIds.has(collectionId);
+  const [images, setImages] = useState(product?.images ?? []);
   const [specs, setSpecs] = useState(() => {
     const all = product?.specs ?? [];
-    const startedAsEta = Boolean(swissEtaId && product?.collectionId === swissEtaId);
     const rows = startedAsEta ? all.filter((spec) => !SWISS_ETA_SPEC_LABELS.has(spec.label)) : all;
     return rows.length ? rows : [{ label: "", value: "" }];
   });
@@ -89,7 +95,10 @@ export function ProductForm({
           defaultValue={collectionId}
           options={collections}
           optional
-          onChange={setCollectionId}
+          onChange={(value) => {
+            setCollectionId(value);
+            if (swissEtaIds.has(value)) setEtaWatch(true);
+          }}
         />
         <Select
           label="Gender"
@@ -127,16 +136,26 @@ export function ProductForm({
         )}
       </div>
 
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="swissEta"
+          checked={isEta}
+          onChange={(event) => {
+            if (!event.target.checked && swissEtaIds.has(collectionId)) return;
+            setEtaWatch(event.target.checked);
+          }}
+        />
+        Swiss ETA watch — show movement, case, bracelet, dial, warranty, and box fields
+      </label>
+
       {isEta && <SwissEtaDetails product={product} specValue={specValue} />}
 
       <label className="block text-sm">
         <span className="mb-1 block font-medium">Description</span>
         <textarea name="description" required rows={4} defaultValue={product?.description} className="input" />
       </label>
-      <label className="block text-sm">
-        <span className="mb-1 block font-medium">Details</span>
-        <textarea name="details" rows={5} defaultValue={product?.details} className="input" />
-      </label>
+      <DetailsEditor defaultValue={product?.details} />
       <div className="flex flex-wrap gap-4 text-sm">
         <Check name="featured" label="Featured" defaultChecked={product?.featured} />
         <Check name="bestSeller" label="Best seller" defaultChecked={product?.bestSeller} />
@@ -165,18 +184,50 @@ export function ProductForm({
         <p className="mt-1 text-xs text-neutral-500">
           JPG, PNG, or WebP, up to 5MB. Files are stored in the database. The first image is the main photo unless you pick another. To replace a photo, upload the new file and tick Remove on the old one, then save.
         </p>
-        {product && product.images.length > 0 && (
+        {images.length > 0 && (
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {product.images.map((image) => (
+            {images.map((image, index) => (
               <label key={image.id} className="border border-neutral-200 p-2 text-xs">
+                <input type="hidden" name="imageOrder" value={image.id} />
                 <span className="relative block aspect-square overflow-hidden bg-neutral-100">
                   <Image src={image.url} alt="" fill className="object-cover" sizes="160px" />
                 </span>
+                <span className="mt-2 block text-neutral-500">Position {index + 1}</span>
                 <span className="mt-2 flex items-center gap-2">
                   <input type="radio" name="primaryImage" value={image.id} defaultChecked={image.isPrimary} /> Main
                 </span>
                 <span className="mt-1 flex items-center gap-2">
                   <input type="checkbox" name="deleteImage" value={image.id} /> Remove
+                </span>
+                <span className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    className="text-sky disabled:text-neutral-300"
+                    disabled={index === 0}
+                    onClick={() =>
+                      setImages((rows) => {
+                        const next = [...rows];
+                        [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                        return next;
+                      })
+                    }
+                  >
+                    Move left
+                  </button>
+                  <button
+                    type="button"
+                    className="text-sky disabled:text-neutral-300"
+                    disabled={index === images.length - 1}
+                    onClick={() =>
+                      setImages((rows) => {
+                        const next = [...rows];
+                        [next[index + 1], next[index]] = [next[index], next[index + 1]];
+                        return next;
+                      })
+                    }
+                  >
+                    Move right
+                  </button>
                 </span>
               </label>
             ))}

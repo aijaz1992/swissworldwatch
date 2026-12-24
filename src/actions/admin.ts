@@ -2,7 +2,7 @@
 
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { SWISS_ETA_SPEC_LABELS, SWISS_ETA_SPECS, WARRANTY_OPTIONS } from "@/lib/product-details";
+import { isSwissEtaCollection, SWISS_ETA_SPEC_LABELS, SWISS_ETA_SPECS, WARRANTY_OPTIONS } from "@/lib/product-details";
 import { settingDefaults, type SettingKey } from "@/lib/settings";
 import { uniquePublicSlug } from "@/lib/slug";
 import { ImageUploadError, saveUploadedImages } from "@/lib/storage";
@@ -32,22 +32,35 @@ const productSchema = z.object({
   status: z.enum(["ACTIVE", "DRAFT", "ARCHIVED"]),
 });
 
-function readSpecs(formData: FormData) {
-  const eta = SWISS_ETA_SPECS.map((field, index) => ({
-    label: field.label,
-    value: String(formData.get(field.name) ?? "").trim(),
-    sortOrder: index,
-  })).filter((spec) => spec.value);
+function readSpecs(formData: FormData, eta: boolean) {
+  const etaSpecs = eta
+    ? SWISS_ETA_SPECS.map((field, index) => ({
+        label: field.label,
+        value: String(formData.get(field.name) ?? "").trim(),
+        sortOrder: index,
+      })).filter((spec) => spec.value)
+    : [];
   const labels = formData.getAll("specLabel").map(String);
   const values = formData.getAll("specValue").map(String);
   const extra = labels
     .map((label, index) => ({
       label: label.trim(),
       value: (values[index] ?? "").trim(),
-      sortOrder: eta.length + index,
+      sortOrder: etaSpecs.length + index,
     }))
-    .filter((spec) => spec.label && spec.value && !SWISS_ETA_SPEC_LABELS.has(spec.label));
-  return [...eta, ...extra];
+    .filter((spec) => spec.label && spec.value && (!eta || !SWISS_ETA_SPEC_LABELS.has(spec.label)));
+  return [...etaSpecs, ...extra];
+}
+
+async function submittedAsEta(formData: FormData) {
+  if (formData.get("swissEta") === "on") return true;
+  const collectionId = emptyToNull(formData.get("collectionId"));
+  if (!collectionId) return false;
+  const collection = await prisma.collection.findUnique({
+    where: { id: collectionId },
+    select: { slug: true, name: true },
+  });
+  return collection ? isSwissEtaCollection(collection) : false;
 }
 
 function readWarranty(formData: FormData) {
@@ -127,8 +140,17 @@ async function syncImages(productId: string, formData: FormData, alt: string) {
   });
   if (images.length === 0) return { error: "Add at least one product image." };
 
+  const requestedOrder = formData.getAll("imageOrder").map(String).filter(Boolean);
+  const orderedIds = [
+    ...requestedOrder.filter((id) => images.some((image) => image.id === id)),
+    ...images.map((image) => image.id).filter((id) => !requestedOrder.includes(id)),
+  ];
+  await Promise.all(
+    orderedIds.map((id, index) => prisma.productImage.update({ where: { id }, data: { sortOrder: index } })),
+  );
+
   const requested = String(formData.get("primaryImage") ?? "");
-  const primary = images.find((image) => image.id === requested) ?? images[0];
+  const primary = images.find((image) => image.id === requested) ?? images.find((image) => image.id === orderedIds[0]) ?? images[0];
   await prisma.productImage.updateMany({ where: { productId }, data: { isPrimary: false } });
   await prisma.productImage.update({ where: { id: primary.id }, data: { isPrimary: true } });
   return { error: undefined };
@@ -145,11 +167,23 @@ export async function createProduct(_prev: FormState, formData: FormData): Promi
   let createdId: string | null = null;
   try {
     const slug = await uniquePublicSlug(parsed.data.name);
+    const [brandLast, collectionLast, featuredLast] = await Promise.all([
+      prisma.product.aggregate({ where: { brandId: built.data.brandId }, _max: { brandSortOrder: true } }),
+      built.data.collectionId
+        ? prisma.product.aggregate({ where: { collectionId: built.data.collectionId }, _max: { collectionSortOrder: true } })
+        : Promise.resolve({ _max: { collectionSortOrder: 0 } }),
+      built.data.featured
+        ? prisma.product.aggregate({ where: { featured: true }, _max: { sortOrder: true } })
+        : Promise.resolve({ _max: { sortOrder: 0 } }),
+    ]);
     const product = await prisma.product.create({
       data: {
         ...built.data,
         slug,
-        specs: { create: readSpecs(formData) },
+        brandSortOrder: (brandLast._max.brandSortOrder ?? 0) + 1,
+        collectionSortOrder: (collectionLast._max.collectionSortOrder ?? 0) + 1,
+        sortOrder: built.data.featured ? (featuredLast._max.sortOrder ?? 0) + 1 : 0,
+        specs: { create: readSpecs(formData, await submittedAsEta(formData)) },
       },
     });
     createdId = product.id;
@@ -181,7 +215,10 @@ export async function updateProduct(_prev: FormState, formData: FormData): Promi
   if (!built.data) return { error: "Could not read the product." };
 
   try {
-    const existing = await prisma.product.findUnique({ where: { id }, select: { id: true, slug: true } });
+    const existing = await prisma.product.findUnique({
+      where: { id },
+      select: { id: true, slug: true },
+    });
     if (!existing) return { error: "Product not found." };
     const slug =
       formData.get("regenerateSlug") === "on" ? await uniquePublicSlug(parsed.data.name, existing.id) : existing.slug;
@@ -190,7 +227,7 @@ export async function updateProduct(_prev: FormState, formData: FormData): Promi
       data: {
         ...built.data,
         slug,
-        specs: { deleteMany: {}, create: readSpecs(formData) },
+        specs: { deleteMany: {}, create: readSpecs(formData, await submittedAsEta(formData)) },
       },
     });
     const images = await syncImages(id, formData, parsed.data.name);
@@ -482,6 +519,49 @@ export async function updateSettings(_prev: FormState, formData: FormData): Prom
   }
 
   refreshCatalog();
+  return { ok: true };
+}
+
+export async function saveDisplayOrder(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const scope = String(formData.get("scope") ?? "");
+  const scopeId = String(formData.get("scopeId") ?? "");
+  const ids = formData.getAll("productOrder").map(String).filter(Boolean);
+  if (!["homepage", "brand", "collection"].includes(scope)) return { error: "Choose where this order applies." };
+  if (scope !== "homepage" && !scopeId) return { error: "Choose a brand or collection." };
+  if (ids.length === 0) return { error: "There are no watches to order." };
+
+  const where =
+    scope === "homepage"
+      ? { id: { in: ids }, featured: true }
+      : scope === "brand"
+        ? { id: { in: ids }, brandId: scopeId }
+        : { id: { in: ids }, collectionId: scopeId };
+  const products = await prisma.product.findMany({ where, select: { id: true } });
+  const allowed = new Set(products.map((product) => product.id));
+  const ordered = ids.filter((id) => allowed.has(id));
+  if (ordered.length === 0) return { error: "Those watches do not belong to this list." };
+
+  try {
+    await prisma.$transaction(
+      ordered.map((id, index) =>
+        prisma.product.update({
+          where: { id },
+          data:
+            scope === "homepage"
+              ? { sortOrder: index + 1 }
+              : scope === "brand"
+                ? { brandSortOrder: index + 1 }
+                : { collectionSortOrder: index + 1 },
+        }),
+      ),
+    );
+  } catch (error) {
+    return unexpected("saveDisplayOrder", error, "Could not save the display order.");
+  }
+
+  refreshCatalog();
+  revalidatePath("/admin/order");
   return { ok: true };
 }
 

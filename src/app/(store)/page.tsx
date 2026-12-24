@@ -18,7 +18,7 @@ const getHomeData = cached(
       prisma.product.findMany({
       where: { status: "ACTIVE", featured: true },
       include: productCardInclude,
-      orderBy: [{ bestSeller: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ sortOrder: "asc" }, { bestSeller: "desc" }, { createdAt: "desc" }],
       take: 4,
       }),
       prisma.product.findMany({
@@ -126,12 +126,11 @@ export default async function HomePage() {
         </div>
         <div className="relative min-h-[280px] overflow-hidden bg-ink sm:min-h-[360px]">
           <Image
-            src={settings.heroImage}
-            alt="Swiss World Watch studio piece"
+            src="/catalog/about.jpg"
+            alt="Swiss World Watch multi-brand boutique"
             fill
-            className="object-cover opacity-90"
+            className="object-cover"
             sizes="(max-width: 1024px) 100vw, 560px"
-            unoptimized={!settings.heroImage.startsWith("/")}
           />
         </div>
       </section>

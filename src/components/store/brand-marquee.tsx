@@ -30,20 +30,22 @@ export function BrandMarquee({ brands }: { brands: MarqueeBrand[] }) {
             <Link
               href={`/watches/${brand.slug}`}
               tabIndex={isDuplicate ? -1 : undefined}
-              className="group relative block aspect-square w-36 overflow-hidden bg-neutral-200 sm:w-44 lg:w-[196px]"
+              className="group block w-36 sm:w-44 lg:w-[196px]"
             >
-              {brand.imageUrl ? (
-                <Image
-                  src={brand.imageUrl}
-                  alt=""
-                  fill
-                  sizes="196px"
-                  className="object-cover transition duration-300 group-hover:scale-105"
-                />
-              ) : (
-                <span className="absolute inset-0 bg-ink" />
-              )}
-              <span className="absolute inset-x-0 bottom-0 bg-ink/80 px-3 py-3 text-center text-base font-medium text-white">
+              <span className="relative block aspect-square overflow-hidden bg-neutral-100">
+                {brand.imageUrl ? (
+                  <Image
+                    src={brand.imageUrl}
+                    alt=""
+                    fill
+                    sizes="196px"
+                    className="object-cover transition duration-300 group-hover:scale-105"
+                  />
+                ) : (
+                  <span className="absolute inset-0 bg-neutral-200" />
+                )}
+              </span>
+              <span className="mt-2 block px-1 text-center text-sm font-medium text-ink sm:text-base">
                 {brand.name}
               </span>
             </Link>

@@ -1,12 +1,13 @@
 import { cached } from "@/lib/cache";
 import { MEN_BRAND_NAMES, NAV_BRANDS } from "@/lib/nav-menu";
+import { isSwissEtaProduct, SWISS_ETA_SPEC_LABELS } from "@/lib/product-details";
 import { prisma } from "@/lib/prisma";
 import { Prisma, type Gender } from "@prisma/client";
 
 export const productCardInclude = {
   brand: { select: { id: true, name: true, slug: true } },
   category: { select: { id: true, name: true, slug: true } },
-  images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
+  images: { orderBy: [{ sortOrder: "asc" }, { isPrimary: "desc" }, { id: "asc" }] },
 } satisfies Prisma.ProductInclude;
 
 export type ProductCardData = Prisma.ProductGetPayload<{ include: typeof productCardInclude }>;
@@ -15,7 +16,7 @@ const productDetailInclude = {
   brand: true,
   category: true,
   collection: true,
-  images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
+  images: { orderBy: [{ sortOrder: "asc" }, { isPrimary: "desc" }, { id: "asc" }] },
   specs: { orderBy: { sortOrder: "asc" } },
 } satisfies Prisma.ProductInclude;
 
@@ -126,14 +127,18 @@ export const queryProducts = cached(async (filters: CatalogFilters) => {
     };
   }
 
-  const orderBy: Prisma.ProductOrderByWithRelationInput =
+  const orderBy: Prisma.ProductOrderByWithRelationInput | Prisma.ProductOrderByWithRelationInput[] =
     filters.sort === "price-asc"
       ? { price: "asc" }
       : filters.sort === "price-desc"
         ? { price: "desc" }
         : filters.sort === "name"
           ? { name: "asc" }
-          : { createdAt: "desc" };
+          : filters.collection
+            ? [{ collectionSortOrder: "asc" }, { createdAt: "desc" }]
+            : filters.brand
+              ? [{ brandSortOrder: "asc" }, { createdAt: "desc" }]
+              : [{ sortOrder: "asc" }, { createdAt: "desc" }];
 
   const [total, products] = await Promise.all([
     prisma.product.count({ where }),
@@ -204,21 +209,52 @@ export function primaryImage(product: { images: { url: string; isPrimary: boolea
   return product.images.find((image) => image.isPrimary)?.url ?? product.images[0]?.url ?? null;
 }
 
+function specValue(product: ProductDetail, label: string) {
+  return product.specs.find((spec) => spec.label === label)?.value ?? null;
+}
+
 export function specRows(product: ProductDetail) {
+  const eta = isSwissEtaProduct(product);
   const rows = [
     ["Brand", product.brand.name],
     ["Category", product.category.name],
     ["Collection", product.collection?.name],
     ["SKU", product.sku],
     ["Movement", product.movement],
+    ...(eta
+      ? ([
+          ["Functions", specValue(product, "Functions")],
+          ["Winding", specValue(product, "Winding")],
+          ["Precision", specValue(product, "Precision")],
+          ["Oscillator", specValue(product, "Oscillator")],
+          ["Power reserve", specValue(product, "Power reserve")],
+        ] as [string, string | null][])
+      : []),
     ["Case material", product.caseMaterial],
-    ["Strap / bracelet", product.strapMaterial],
-    ["Dial", product.dialColor],
     ["Case size", product.caseSize],
+    ...(eta
+      ? ([
+          ["Winding crown", specValue(product, "Winding crown")],
+          ["Back case", specValue(product, "Back case")],
+          ["Bezel", specValue(product, "Bezel")],
+          ["Crystal", specValue(product, "Crystal")],
+        ] as [string, string | null][])
+      : []),
+    ["Strap / bracelet", product.strapMaterial],
+    ...(eta
+      ? ([
+          ["Bracelet type", specValue(product, "Bracelet type")],
+          ["Clasp", specValue(product, "Clasp")],
+        ] as [string, string | null][])
+      : []),
+    ["Dial", product.dialColor],
     ["Water resistance", product.waterResistance],
     ["Warranty", product.warranty],
+    ...(eta ? ([["Box", specValue(product, "Box")], ["Quality", specValue(product, "Quality")]] as [string, string | null][]) : []),
     ["Gender", product.gender === "MEN" ? "Men" : product.gender === "WOMEN" ? "Women" : "Unisex"],
-    ...product.specs.map((spec) => [spec.label, spec.value] as [string, string]),
+    ...product.specs
+      .filter((spec) => !eta || !SWISS_ETA_SPEC_LABELS.has(spec.label))
+      .map((spec) => [spec.label, spec.value] as [string, string]),
   ];
   return rows.filter((row): row is [string, string] => Boolean(row[0] && row[1]));
 }

@@ -132,6 +132,9 @@ model Product {
   caseSize        String?
   waterResistance String?
   warranty        String?
+  sortOrder       Int            @default(0)
+  brandSortOrder  Int            @default(0)
+  collectionSortOrder Int        @default(0)
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
   images          ProductImage[]
@@ -147,6 +150,9 @@ model Product {
   @@index([featured])
   @@index([bestSeller])
   @@index([isNew])
+  @@index([sortOrder])
+  @@index([brandId, brandSortOrder])
+  @@index([collectionId, collectionSortOrder])
 }
 
 model MediaFile {

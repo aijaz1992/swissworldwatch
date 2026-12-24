@@ -22,3 +22,21 @@ export const SWISS_ETA_SPECS = [
 ] as const;
 
 export const SWISS_ETA_SPEC_LABELS: Set<string> = new Set(SWISS_ETA_SPECS.map((field) => field.label));
+
+export function isSwissEtaCollection(collection: { slug: string; name: string }) {
+  return collection.slug === "swiss-eta" || /swiss\s*eta/i.test(collection.name);
+}
+
+export function isSwissEtaProduct(product: {
+  name: string;
+  movement: string | null;
+  collection: { slug: string; name: string } | null;
+  specs: { label: string }[];
+}) {
+  return (
+    Boolean(product.collection && isSwissEtaCollection(product.collection)) ||
+    product.specs.some((spec) => SWISS_ETA_SPEC_LABELS.has(spec.label)) ||
+    Boolean(product.movement && /eta/i.test(product.movement)) ||
+    /\beta\b/i.test(product.name)
+  );
+}

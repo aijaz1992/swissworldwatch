@@ -1,3 +1,4 @@
+import { FormattedDetails } from "@/components/store/formatted-details";
 import { Gallery } from "@/components/store/gallery";
 import { ProductGrid } from "@/components/store/product-card";
 import { PurchaseBox } from "@/components/store/purchase-box";
@@ -52,7 +53,9 @@ export function ProductDetailView({
         <span className="text-neutral-800">{product.name}</span>
       </nav>
       <div className="grid items-start gap-10 lg:grid-cols-2">
-        <Gallery images={product.images} name={product.name} />
+        <div className="min-w-0">
+          <Gallery images={product.images} name={product.name} />
+        </div>
         <div>
           <p className="text-sm font-semibold uppercase tracking-wide text-sky">
             <Link href={`/watches/${product.brand.slug}`}>{product.brand.name}</Link>
@@ -80,7 +83,7 @@ export function ProductDetailView({
           {specs.map(([label, value]) => (
             <div key={label} className="grid grid-cols-1 gap-1 px-4 py-3 text-sm sm:grid-cols-[220px_1fr]">
               <dt className="font-medium text-neutral-500">{label}</dt>
-              <dd>{value}</dd>
+              <dd className="whitespace-pre-line">{value}</dd>
             </div>
           ))}
         </dl>
@@ -89,7 +92,7 @@ export function ProductDetailView({
       {product.details && (
         <section className="mt-12 max-w-3xl">
           <h2 className="text-xl font-bold">Product details</h2>
-          <p className="mt-3 whitespace-pre-line text-sm leading-7 text-neutral-700">{product.details}</p>
+          <FormattedDetails text={product.details} />
         </section>
       )}
 
